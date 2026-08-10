@@ -77,6 +77,19 @@ func (s *Server) registerSingleTool(reg ToolRegistration) error {
 		return fmt.Errorf("handler's parameter type must be a pointer to a struct, but got %s", inputType)
 	}
 
+	// Validate return signature.
+	numOut := handlerType.NumOut()
+	if numOut == 0 {
+		return fmt.Errorf("handler must return at least one value (error)")
+	}
+	if numOut > 2 {
+		return fmt.Errorf("handler must return 1 or 2 values, but got %d", numOut)
+	}
+	errorInterface := reflect.TypeOf((*error)(nil)).Elem()
+	if !handlerType.Out(numOut - 1).Implements(errorInterface) {
+		return fmt.Errorf("handler's last return value must implement the error interface, but got %s", handlerType.Out(numOut-1))
+	}
+
 	// Generate schema from the input type
 	inputSchema, err := jsonschema.GenerateSchemaForType(inputType)
 	if err != nil {
