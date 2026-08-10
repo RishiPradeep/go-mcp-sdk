@@ -49,14 +49,24 @@ func GenerateSchemaForType(t reflect.Type) (json.RawMessage, error) {
 		}
 	}
 
-	// Step 3: Mark all fields as required for simplicity.
-	// A more robust solution might inspect struct tags.
+	// Step 3: Mark fields as required unless they carry the omitempty option.
 	if schema.Properties != nil {
 		for i := 0; i < t.NumField(); i++ {
 			field := t.Field(i)
 			jsonTag := field.Tag.Get("json")
-			if jsonTag != "" && jsonTag != "-" {
-				propertyName := strings.Split(jsonTag, ",")[0]
+			if jsonTag == "" || jsonTag == "-" {
+				continue
+			}
+			parts := strings.Split(jsonTag, ",")
+			propertyName := parts[0]
+			omitempty := false
+			for _, opt := range parts[1:] {
+				if opt == "omitempty" {
+					omitempty = true
+					break
+				}
+			}
+			if !omitempty {
 				schema.Required = append(schema.Required, propertyName)
 			}
 		}
