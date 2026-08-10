@@ -40,7 +40,8 @@ func (s *Server) handleMCPRequest(w http.ResponseWriter, r *http.Request) {
 			writeErrorResponse(w, protocol.RequestID{}, -32700, "Parse error: Invalid Request structure", err)
 			return
 		}
-		s.handleRequest(w, &req)
+		sessionID := r.Header.Get("Mcp-Session-Id")
+		s.handleRequest(w, &req, sessionID)
 	} else {
 		var notif protocol.Notification
 		if err := json.Unmarshal(body, &notif); err != nil {
@@ -52,7 +53,16 @@ func (s *Server) handleMCPRequest(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *Server) handleRequest(w http.ResponseWriter, req *protocol.Request) {
+func (s *Server) handleRequest(w http.ResponseWriter, req *protocol.Request, sessionID string) {
+	if req.Method != "initialize" {
+		s.sessionLock.RLock()
+		_, ok := s.sessions[sessionID]
+		s.sessionLock.RUnlock()
+		if !ok {
+			writeErrorResponse(w, req.ID, -32600, "Invalid or missing session", nil)
+			return
+		}
+	}
 	switch req.Method {
 	case "initialize":
 		s.handleInitialize(w, req)
